@@ -24,22 +24,27 @@ export function useCardParts(name, parts, groups = []) {
   }
 }
 
-/** A fold under the panel's buttons: what the picture shows. */
-export function CardParts({ card, items, groups }) {
+/** The panel's picture buttons, and one more that opens what the picture holds. */
+export function CardParts({ card, items, groups, children }) {
+  const [open, setOpen] = useState(false)
   return (
-    <details style={{ margin: '0 0 8px', fontSize: 12 }}>
-      <summary style={{ cursor: 'pointer', color: 'var(--kit-dim)' }}>Co na obrazie</summary>
-      <div style={{ marginTop: 6 }}>
-        <Chips tight small label="Części obrazu" onPick={card.togglePart}
-          items={items.map((i) => ({ key: i.key, label: i.label, on: card.parts.has(i.key) }))} />
-        {groups && card.parts.has('groups') && (
-          <>
-            <Hint>Grupy na obrazie:</Hint>
-            <Chips tight small label="Grupy na obrazie" onPick={card.toggleGroup}
-              items={groups.map((g) => ({ key: g.key, label: g.label, on: card.groups.has(g.key) }))} />
-          </>
-        )}
-      </div>
-    </details>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: '.4rem' }}>
+      {children}
+      <button type="button" className="kit-share-btn" aria-expanded={open} onClick={() => setOpen(!open)}
+        style={{ marginTop: '.55rem' }}>Co na obrazie {open ? '▴' : '▾'}</button>
+      {open && (
+        <div style={{ flexBasis: '100%', marginTop: 8, fontSize: 12 }}>
+          <Chips tight small label="Części obrazu" onPick={card.togglePart}
+            items={items.map((i) => ({ key: i.key, label: i.label, on: card.parts.has(i.key) }))} />
+          {groups && card.parts.has('groups') && (
+            <>
+              <Hint>Grupy na obrazie:</Hint>
+              <Chips tight small label="Grupy na obrazie" onPick={card.toggleGroup}
+                items={groups.map((g) => ({ key: g.key, label: g.label, on: card.groups.has(g.key) }))} />
+            </>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

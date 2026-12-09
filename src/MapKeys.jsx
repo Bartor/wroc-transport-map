@@ -8,10 +8,10 @@ const CSS = `
 .map-keys .kit-map-legend { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
 .map-keys .showing { min-height: 0; overflow-y: auto; width: 280px; box-sizing: border-box; font-size: .76rem; color: var(--kit-soft); gap: .35rem; }
 .map-keys .showing.closed { width: auto; }
-.map-keys .showing .top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.map-keys .showing .kicker { font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--kit-dim); font-weight: 600; }
-.map-keys .showing .fold { border: 1px solid var(--kit-line); background: var(--kit-control); color: var(--kit-dim); border-radius: 5px; cursor: pointer; font: inherit; font-size: .68rem; padding: 1px 7px; }
-.map-keys .showing .fold:hover { color: var(--kit-text); border-color: var(--kit-line-hover); }
+.map-keys .showing .seg { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.map-keys .showing .seg button { border: 1px solid var(--kit-line); background: none; color: var(--kit-soft); border-radius: 5px; padding: 0 6px; font: inherit; font-size: .7rem; line-height: 1.5; cursor: pointer; }
+.map-keys .showing .seg button:hover { color: var(--kit-text); border-color: var(--kit-line-hover); }
+.map-keys .showing .seg button.on { background: var(--kit-accent-dark); border-color: var(--kit-accent); color: var(--kit-accent-text); cursor: default; }
 .map-keys .showing .title { display: flex; align-items: center; gap: .45rem; color: var(--kit-text); font-weight: 600; font-size: .82rem; }
 .map-keys .showing .title i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .map-keys .showing dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem .6rem; margin: 0; align-items: baseline; }
@@ -50,22 +50,31 @@ function Showing({ info }) {
   const picked = info.rows.filter((r) => r.clear)
   return (
     <div className="kit-map-legend showing" role="region" aria-label="Wyświetlanie">
-      <div className="top">
-        <span className="kicker">Wyświetlanie</span>
-        <button type="button" className="fold" aria-expanded="true" onClick={() => setOpen(false)}>zwiń ▾</button>
+      <div className="kit-legend-top">
+        <span className="kit-legend-kicker">Wyświetlanie</span>
+        <button type="button" className="kit-legend-fold" aria-expanded="true" onClick={() => setOpen(false)}>zwiń ▾</button>
       </div>
       <div className="title"><i style={{ background: info.color }} />{info.title}</div>
       <dl>
         {plain.map((r) => (
           <Fragment key={r.label}>
             <dt>{r.label}</dt>
-            <dd>{r.warn && <span className="warn">(!) </span>}{r.value}{r.note && <span className="warn"> — {r.note}</span>}</dd>
+            <dd>
+              {r.choose ? (
+                <span className="seg" role="group" aria-label={r.label}>
+                  {r.choose.map((c) => (
+                    <button key={c.key} type="button" className={c.on ? 'on' : undefined} aria-pressed={c.on}
+                      onClick={() => !c.on && r.onPick(c.key)}>{c.label}</button>
+                  ))}
+                </span>
+              ) : <>{r.warn && <span className="warn">(!) </span>}{r.value}{r.note && <span className="warn"> — {r.note}</span>}</>}
+            </dd>
           </Fragment>
         ))}
       </dl>
       {picked.length > 0 && (
         <>
-          <span className="kicker">Wybrane — naciśnij, aby usunąć</span>
+          <span className="kit-legend-kicker">Wybrane — naciśnij, aby usunąć</span>
           <div className="pills">
             {picked.map((r) => (
               <button key={r.label} type="button" className="pill" onClick={r.clear} title={`Usuń: ${r.label}`}>

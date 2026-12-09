@@ -168,14 +168,17 @@ export default function TripsPanel({ x, setT, period, onClose }) {
   return (
     <DetailsPanel pill={spot ? 'cel podróży' : one ? (one.level === 'z' ? `rejon ${one.id}` : one.city ? 'osiedle' : 'gmina') : S.freight ? 'towary' : 'podróże'}
       title={title} color="#3f8bd0" onClose={onClose}
-      actions={stats.n > 0 && <ShareButtons render={() => draw(spec())} filename={`${fname}.png`} title={title} text={`KBR Wrocław 2024 — podróże: ${title}`} />}
+      actions={stats.n > 0 && (
+        <CardParts card={card} items={[{ key: 'modes', label: 'podział' }, { key: 'means', label: 'średnie' }, { key: 'byMode', label: 'średnie według środka' },
+          { key: 'charts', label: 'cel i długość' }, { key: 'map', label: 'mapa' }, { key: 'list', label: 'lista obszarów' }]}>
+          <ShareButtons render={() => draw(spec())} filename={`${fname}.png`} title={title} text={`KBR Wrocław 2024 — podróże: ${title}`} />
+        </CardParts>
+      )}
       subtitle={`${S.freight ? 'Przewozy towarów' : 'Podróże mieszkańców'} · ${period}${places.length ? ` · ${WAYS.find((w) => w[0] === x.way)[1]}` : ''}`}>
       {active.length > 0 && (
         <Chips small label="Aktywne filtry — naciśnij, aby usunąć" onPick={(key) => { const { [key]: _, ...rest } = t.filters; setT({ ...t, filters: rest }) }}
           items={active.map((d) => ({ key: d.key, on: true, label: `${d.label}: ${t.filters[d.key].map((i) => d.options[i]?.label).join(', ')} ×` }))} />
       )}
-      {stats.n > 0 && <CardParts card={card} items={[{ key: 'modes', label: 'podział' }, { key: 'means', label: 'średnie' }, { key: 'byMode', label: 'średnie według środka' },
-        { key: 'charts', label: 'cel i długość' }, { key: 'map', label: 'mapa' }, { key: 'list', label: 'lista obszarów' }]} />}
       {link && (
         <Hint>
           Podróże tej linii: {link.a === link.b ? 'zaczęte i skończone w obszarze' : <>z {placeName(link.a)} do {placeName(link.b)} {S.freight ? fmt(link.there) : fmtEst(link.there)}, z powrotem {S.freight ? fmt(link.back) : fmtEst(link.back)}</>}

@@ -2,7 +2,7 @@
 import { useMemo } from 'react'
 import {
   Block, Chips, DetailsPanel, Fact, Facts, Field, Hint, LinkButton, Notes, Panel, RankList,
-  Select, ShareButtons, Slider, StatBlock, Toggle, Warn, downloadCsv, fixed, fmt, slug,
+  ShareButtons, StatBlock, Toggle, Warn, downloadCsv, fixed, fmt, slug,
 } from '@bartor-net/ui-kit'
 import { MapTooltip, TipNote } from '@bartor-net/ui-kit/map'
 import { HeatImage, ZoneLayer } from './ZoneLayer'
@@ -131,10 +131,9 @@ export function answersLegend({ x, dark = true }) {
 }
 
 export function AnswersControls({ x, setA }) {
-  const { A, a, q, group, opts } = x
+  const { A, a, q } = x
   const set = (o) => setA({ ...a, ...o })
   const groups = [...new Set(A.questions.map((y) => y.group))]
-  const toggle = (o) => set({ opts: togglePick(q, opts, o) })
   const cell = (r) => (
     <Field key={r} label={r}>
       <Chips tight small label={r} onPick={(k) => set({ q: k, opts: null })}
@@ -146,10 +145,14 @@ export function AnswersControls({ x, setA }) {
       <Panel title="Pytanie" help={(
         <>
           <p>
-            Odpowiedzi z badania ankietowego KBR 2024, według miejsca zamieszkania. Kolor
-            mówi, czy odpowiedź jest tam częstsza niż średnio we Wrocławiu i co to znaczy: zielony — lepiej albo
-            większe poparcie zmiany, pomarańczowy — gorzej albo mniejsze. Fakty i liczby, jak wiek, nie są dobre ani złe: mają
-            jeden kolor, jaśniejszy tam, gdzie więcej (na jasnym podkładzie — ciemniejszy).
+            Odpowiedzi z badania ankietowego KBR 2024, według miejsca zamieszkania. Kolory idą od czerwonego do zielonego w pięciu
+            równych przedziałach, od najniższej do najwyższej wartości na mapie: zielony to lepiej albo większe poparcie zmiany,
+            a przy faktach, jak liczba samochodów, — więcej. „Odwrócone” zamienia końce. Blade są obszary z małą liczbą
+            odpowiedzi albo różnicą od Wrocławia w granicach błędu.
+          </p>
+          <p>
+            Osiedla i rejony pokazują same odpowiedzi; mapa wygładzona uśrednia odpowiedzi z okolicy, więc mniej zależy od
+            przypadku, ale rozmywa granice.
           </p>
           <p>
             Nikogo nie pytano, czy zrezygnuje z samochodu. O oceny i utrudnienia pytano tylko osoby, które
@@ -159,24 +162,7 @@ export function AnswersControls({ x, setA }) {
       )}>
         {groups.map(cell)}
         {q.full && <Hint>„{q.full}”</Hint>}
-      </Panel>
-      <Panel title="Odpowiedź na mapie">
-        <Chips tight small label="Odpowiedzi" onPick={(k) => (k === 'mean' ? set({ opts: [] }) : toggle(+k))}
-          items={[...(q.number ? [{ key: 'mean', label: 'średnia', on: !opts.length }] : []), ...q.options.map((o, i) => ({ key: String(i), label: o, on: opts.includes(i), color: optColors(q)[i] }))]} />
-        {pickWarning(q, opts) && <Warn>{pickWarning(q, opts)}</Warn>}
-        {q.multi ? <Hint>Można było wskazać kilka; mapa pokazuje jedną.</Hint>
-          : <Hint>{q.number ? 'Średnia albo udział zaznaczonych odpowiedzi.' : 'Zaznaczone odpowiedzi są dodawane.'}</Hint>}
-        <Field label="Kto odpowiadał">
-          <Select value={group} label="Kto odpowiadał" onChange={(g) => set({ group: g })}
-            options={A.groups.map((g) => ({ value: g.key, label: g.label, disabled: !q.tab[g.key] }))} />
-        </Field>
-        <Field label="Widok" help={<p>Rejony i osiedla pokazują same odpowiedzi; mapa wygładzona uśrednia odpowiedzi z okolicy, więc mniej zależy od przypadku, ale rozmywa granice.</p>}>
-          <Chips tight label="Widok" onPick={(level) => set({ level, place: null })} items={[
-            { key: 'd', label: 'Osiedla', on: a.level === 'd' },
-            { key: 'z', label: 'Rejony', on: a.level === 'z' }, { key: 'h', label: 'Mapa wygładzona', on: a.level === 'h' }]} />
-        </Field>
-        <Toggle checked={!!a.flip} onChange={(flip) => set({ flip })} label="Odwróć kolory"
-          help={<p>Zielony jest zwykle tam, gdzie lepiej — albo, przy faktach, gdzie więcej. Odwrócenie zamienia końce: zielony tam, gdzie mniej.</p>} />
+        <Hint>Odpowiedzi na mapę i grupę badanych wybierasz w panelu po prawej, widok i kolory — w okienku „Wyświetlanie” na mapie.</Hint>
         {!!q.opinion && <Toggle checked={!a.raw} onChange={(on) => set({ raw: !on })} label="Skoryguj o ankietera" help={(
           <>
             <p>
@@ -197,10 +183,6 @@ export function AnswersControls({ x, setA }) {
             </p>
           </>
         )} />}
-        {a.level === 'h' && (
-          <Slider min="0.5" max="2.5" step="0.25" value={a.km} label="Wygładzenie" onChange={(km) => set({ km })}
-            caption={`Wygładzenie: ${String(a.km).replace('.', ',')} km`} />
-        )}
       </Panel>
     </>
   )
@@ -255,7 +237,12 @@ export function AnswersPanel({ x, setA, onClose, loadAll }) {
   return (
     <DetailsPanel pill={p ? (p.level === 'z' ? `rejon ${p.id}` : p.city ? 'osiedle' : 'gmina') : 'ankieta'} color="#d6541c"
       title={fullName(q)} subtitle={`${p ? p.name : 'Mieszkańcy Wrocławia'} · ${gname}`} onClose={onClose}
-      actions={row && <ShareButtons render={() => draw(spec())} filename={`${name}.png`} title={fullName(q)} text={`KBR Wrocław 2024 — ${fullName(q)}`} />}>
+      actions={row && (
+        <CardParts card={card} items={[{ key: 'all', label: 'wszystkie odpowiedzi' }, { key: 'value', label: 'wynik' }, { key: 'map', label: 'mapa' }, { key: 'groups', label: 'według grup' }]}
+          groups={A.groups.filter((g) => q.tab[g.key])}>
+          <ShareButtons render={() => draw(spec())} filename={`${name}.png`} title={fullName(q)} text={`KBR Wrocław 2024 — ${fullName(q)}`} />
+        </CardParts>
+      )}>
       <Facts>
         <Fact label={optText(q, opts).length > 34 ? 'Wybrana odpowiedź' : optText(q, opts)} tone="now">{valText(q, opts, v)}{row && v != null ? ` ${mg(row)}` : ''}</Fact>
         <Fact label={q.home ? 'Gospodarstwa w próbie' : 'Odpowiedzi w próbie'}>{row ? <>{fmt(row[0])}<Small n={row[0]} few={FEW_ANSWERS} /></> : '—'}</Fact>
@@ -264,8 +251,6 @@ export function AnswersPanel({ x, setA, onClose, loadAll }) {
         {p && <Fact label="Wrocław">{valText(q, opts, mid)}</Fact>}
         {around && <Fact label="Gminy wokół">{valText(q, opts, valueOf(q, around, opts))}</Fact>}
       </Facts>
-      {row && <CardParts card={card} items={[{ key: 'all', label: 'wszystkie odpowiedzi' }, { key: 'value', label: 'wynik' }, { key: 'map', label: 'mapa' }, { key: 'groups', label: 'według grup' }]}
-        groups={A.groups.filter((g) => q.tab[g.key])} />}
       {warning && <Warn>{warning}</Warn>}
       {!a.raw && q.model?.halves != null && q.model.halves < 0.3 && (
         <Warn>Układ osiedli w tym pytaniu się nie powtarza: dwie losowe połowy ankieterów dają różne mapy. Pewniejsze są wynik całego miasta i różnice między grupami.</Warn>
@@ -288,6 +273,10 @@ export function AnswersPanel({ x, setA, onClose, loadAll }) {
               parts={optionShares(q, row, a.raw).map((o) => ({ key: String(o.i), label: o.label, share: o.share, color: colors[o.i],
                 note: p && city ? `(Wrocław ${pctText(shareOf(city, [o.i]))})` : null }))} />
             <Hint>Naciśnij odpowiedź, aby dodać ją do mapy albo usunąć.</Hint>
+            {!!q.number && (
+              <Chips tight small label="Na mapie" onPick={() => set({ opts: [] })}
+                items={[{ key: 'mean', label: `na mapie: ${meanLabel(q)}`, on: !opts.length }]} />
+            )}
           </>
         )}
       </Block>
