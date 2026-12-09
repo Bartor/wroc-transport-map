@@ -236,7 +236,13 @@ export default function App() {
   const tripsX = useTrips(view === 'trips' ? (trip.set === 'freight' ? freight : people0) : null, trip, hours, files.places?.spots, dayData)
   const askKey = view === 'answers' ? questionOf(files.answers, ask)?.key : null
   useEffect(() => { if (askKey) fetchFile(`answers/${askKey}`) }, [askKey, fetchFile])
-  const askX = useAnswers(view === 'answers' ? files.answers : null, zones, ask, files[`answers/${askKey}`])
+  const askNow = useAnswers(view === 'answers' ? files.answers : null, zones, ask, files[`answers/${askKey}`])
+  // while the next question's file loads, the last one stays, so the sidebar
+  // keeps its length and its scroll
+  const askLast = useRef(null)
+  if (askNow) askLast.current = askNow
+  if (view !== 'answers') askLast.current = null
+  const askX = askNow || askLast.current
   const loadAnswers = useCallback(() => Promise.all(files.answers.questions.map((q) => loadFile(`answers/${q.key}`).then((tab) => ({ ...q, tab }))))
     .then((questions) => ({ ...files.answers, questions })), [files.answers])
   const closureX = useClosure(files.closure, closure, view === 'closure')
@@ -318,7 +324,7 @@ export default function App() {
     }
     if (view === 'answers' && askX) {
       return {
-        controls: <AnswersControls x={askX} setA={setAsk} />,
+        controls: <AnswersControls x={askX} picked={ask.q} setA={setAsk} />,
         map: <AnswersMap x={askX} onPick={pickAsk} dark={dark} />, legend: answersLegend({ x: askX, dark }),
         panel: <AnswersPanel x={askX} setA={setAsk} onClose={shut} loadAll={loadAnswers} />,
       }

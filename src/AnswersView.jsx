@@ -131,14 +131,14 @@ export function answersLegend({ x, dark = true }) {
   ]
 }
 
-export function AnswersControls({ x, setA }) {
+export function AnswersControls({ x, picked, setA }) {
   const { A, a, q } = x
-  const set = (o) => setA({ ...a, ...o })
+  const set = (o) => setA((s) => ({ ...s, ...o }))
   const groups = [...new Set(A.questions.map((y) => y.group))]
   const cell = (r) => (
     <Field key={r} label={r}>
       <Chips tight small label={r} onPick={(k) => set({ q: k, opts: null })}
-        items={A.questions.filter((y) => y.group === r).map((y) => ({ key: y.key, label: y.label, on: y.key === q.key }))} />
+        items={A.questions.filter((y) => y.group === r).map((y) => ({ key: y.key, label: y.label, on: y.key === (picked || q.key) }))} />
     </Field>
   )
   return (
