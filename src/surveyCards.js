@@ -257,7 +257,7 @@ export const mapBlock = ({ areas, fit, circles = [], arcs = [], heat, legend, ti
     const img = g.createImageData(cols, rows)
     for (let i = 0; i < v.length; i++) {
       if (Number.isNaN(v[i])) continue
-      img.data.set([...diverging(v[i], heat.mid, heat.span, heat.sent, false), Math.round(255 * Math.min(1, n[i] / 60) ** 0.8)], i * 4)
+      img.data.set([...heat.color(v[i]), Math.round(255 * Math.min(1, n[i] / 60) ** 0.8)], i * 4)
     }
     g.putImageData(img, 0, 0)
     const [a, b] = f.at([box[2], box[1]])
@@ -403,8 +403,10 @@ const fitOf = (places, picked) => places.filter((p) => p.city || picked?.has(p.k
 const optText = (q, opts) => opts.map((o) => q.options[o]).join(' + ')
 
 /** The answers view as a card. `p` is the picked place, if any. */
-export function answersCard({ x, p, row, by, gname, ranked, colors, legend, optLabel, text, mtext }) {
-  const { Z, a, q, opts, mid, span, heat, vals, sent } = x
+export function answersCard({ x, p, row, by: all, gname, ranked, colors, legend, optLabel, text, mtext, parts, groups }) {
+  const { Z, a, q, opts, mid, heat, vals, sent } = x
+  const has = (k) => !parts || parts.has(k)
+  const by = groups ? all.filter(({ g }) => groups.has(g.key)) : all
   const v = valueOf(q, row, opts, a.raw)
   const m = row && marginOf(q, row, opts, a.raw)
   const picked = new Set(a.place ? [a.place] : [])
@@ -416,23 +418,23 @@ export function answersCard({ x, p, row, by, gname, ranked, colors, legend, optL
     subtitle: q.full ? `„${q.full}”` : undefined,
     when: `${p ? p.name : 'Wrocław'} · ${gname} · ${fmt(row?.[0])} odpowiedzi`,
     blocks: [
-      q.multi ? barsBlock({ color: '#d6541c', whole: true, rows: [...list].sort((s, t) => t.share - s.share).slice(0, 12)
+      ...(!has('all') ? [] : [q.multi ? barsBlock({ color: '#d6541c', whole: true, rows: [...list].sort((s, t) => t.share - s.share).slice(0, 12)
         .map((o) => ({ label: o.label, share: o.share, color: colors[o.i], on: opts.includes(o.i), note: opts[0] === o.i ? `±${Math.round(100 * m)} p.p.` : null })) })
-        : stackBlock({ parts: list.map((o) => ({ label: o.label, share: o.share, color: colors[o.i], on: opts.length ? opts.includes(o.i) : undefined })) }),
-      ...(!q.multi ? [(ctx, y, k) => k.para(ctx, `${optLabel}: ${text(v)} ${mtext(row)}${perPeopleOf(row) != null ? ` · ${fmt(perPeopleOf(row))} ${q.per}` : ''}`, k.PAD, y, k.W - 2 * k.PAD, 21, '#c2410c', 700) + 18] : []),
-      mapBlock({
+        : stackBlock({ parts: list.map((o) => ({ label: o.label, share: o.share, color: colors[o.i], on: opts.length ? opts.includes(o.i) : undefined })) })]),
+      ...(!q.multi && has('value') ? [(ctx, y, k) => k.para(ctx, `${optLabel}: ${text(v)} ${mtext(row)}${perPeopleOf(row) != null ? ` · ${fmt(perPeopleOf(row))} ${q.per}` : ''}`, k.PAD, y, k.W - 2 * k.PAD, 21, '#c2410c', 700) + 18] : []),
+      ...(!has('map') ? [] : [mapBlock({
         title: `${optLabel} — ${a.level === 'h' ? 'mapa wygładzona' : a.level === 'd' ? 'według osiedli' : 'według rejonów'}`,
-        fit: fitOf(places, picked), legend: pickWarning(q, opts) ? [{ note: pickWarning(q, opts) }] : [...legend, { note: sentimentNote(q, opts, false) }], heat: heat && { surface: heat, mid, span, sent }, border: cityBorder(places),
+        fit: fitOf(places, picked), legend: pickWarning(q, opts) ? [{ note: pickWarning(q, opts) }] : [...legend, { note: sentimentNote(q, opts, false) }], heat: heat && { surface: heat, color: x.steps(false).color }, border: cityBorder(places),
         areas: vals.map((t) => ({
           rings: t.p.rings, on: picked.has(t.p.key), c: t.p.c,
-          color: t.v == null ? null : rgb(diverging(t.v, mid, span, sent, false)),
+          color: t.v == null ? null : rgb(x.steps(false).color(t.v)),
           alpha: t.v == null ? null : (0.25 + 0.75 * Math.min(1, t.n / enough)) * (Math.abs(t.v - mid) < gapOf(q, t.row, opts, a.raw) ? 0.5 : 1),
           faint: t.v != null && Math.abs(t.v - mid) < gapOf(q, t.row, opts, a.raw),
           name: a.level === 'h' ? null : t.p.name, text: t.v == null ? null : text(t.v) + smallText(t.n, FEW_ANSWERS),
           sub: t.v == null ? null : `${mtext(t.row)} · n=${t.n}`, weight: t.n,
         })),
-      }),
-      ...(by.length > 1 && !(q.multi && !opts.length) ? [q.multi ? barsBlock({ color: SENT_COLOR[sent], whole: true, title: `${optText(q, opts)} — kto tak odpowiada`,
+      })]),
+      ...(has('groups') && by.length > 0 && !(q.multi && !opts.length) ? [q.multi ? barsBlock({ color: SENT_COLOR[sent], whole: true, title: `${optText(q, opts)} — kto tak odpowiada`,
         rows: by.map(({ g, r, v: s }) => ({ label: g.label, share: s, note: `±${Math.round(100 * marginOf(q, r, opts, a.raw))} · n=${fmt(r[0])}` })) })
         : stackBlock({ title: q.opinion ? 'Kto jak odpowiada' : 'Według grup', rows: by.map(({ g, r, v: s }) => ({ label: g.label,
           note: `${optLabel} ${text(s)} ${mtext(r)} · n=${fmt(r[0])}`,
@@ -472,7 +474,8 @@ export function filterText(S, filters) {
 }
 
 /** The trips view as a card. `paint` is what the map is painted with. */
-export function tripsCard({ x, title, period, wayName, paint, legendTitle, stacks, means, lines, top, small, perHead, ranked, note }) {
+export function tripsCard({ x, title, period, wayName, paint, legendTitle, stacks, means, lines, top, small, perHead, ranked, note, parts }) {
+  const has = (k) => !parts || parts.has(k)
   const { S, t, stats, places, partner, show, sums } = x
   const { list, value, n } = paint
   const colorAt = paint.colorOf(false)
@@ -498,15 +501,15 @@ export function tripsCard({ x, title, period, wayName, paint, legendTitle, stack
     when: `${period} · ${S.freight ? `${fmt(stats.n)} przejazdów w próbie` : `${fmtEst(stats.w)} podróży na dobę (${fmt(stats.n)} w próbie)`}`
       + `${!S.freight && own >= 300 ? ` · ${fixed(stats.w / own, 2)} na mieszkańca` : ''}`,
     blocks: [
-      splitBlock({
+      ...(!has('modes') ? [] : [splitBlock({
         unit: S.freight ? 'przejazdów' : 'podróży', columns: { value: S.freight ? 'PRZEJAZDY' : 'PODRÓŻE', share: '%' },
         slices: S.modes.map((m, i) => ({ key: m.key, label: m.label, color: m.color, value: stats.mode.w[i], est: !S.freight })),
-      }),
-      ...(means ? [meansBlock({ title: 'Średnie', rows: means.list.map((m) => ({ label: m.label, value: meanText(m) + smallText(m.n, THIN), sub: meanNote(m) })) })] : []),
-      ...(means && means.modes.length > 1 ? [modeMeansBlock({ rows: means.modes.map((g) => ({ label: g.label, color: g.color,
+      })]),
+      ...(means && has('means') ? [meansBlock({ title: 'Średnie', rows: means.list.map((m) => ({ label: m.label, value: meanText(m) + smallText(m.n, THIN), sub: meanNote(m) })) })] : []),
+      ...(means && has('byMode') && means.modes.length > 1 ? [modeMeansBlock({ rows: means.modes.map((g) => ({ label: g.label, color: g.color,
         cells: [g.km ? `${fixed(g.km.v, 1)} km` : '—', g.min ? `${fixed(g.min.v, 0)} min` : '—', g.kmh ? `${fixed(g.kmh.v, 1)} km/h` : '—', `${fmt(g.n)}${smallText(g.n, THIN)}`] })) })] : []),
-      ...stacks.map((s) => stackBlock({ title: s.label, parts: s.parts })),
-      mapBlock({
+      ...(has('charts') ? stacks.map((s) => stackBlock({ title: s.label, parts: s.parts })) : []),
+      ...(!has('map') ? [] : [mapBlock({
         title: legendTitle, fit: fitOf(list, picked), border: cityBorder(list),
         areas: list.map((p, k) => ({ rings: p.rings, on: picked.has(p.key), c: p.c, color: !painting || value[k] == null ? null : colorAt(k),
           alpha: (0.3 + 0.7 * Math.min(1, n[k] / 20)) * paint.lead(k), ...label(p, k) })),
@@ -514,8 +517,8 @@ export function tripsCard({ x, title, period, wayName, paint, legendTitle, stack
         legend: painting ? [...paint.legend(false),
           ...(note ? [{ note }] : []), { note: [paint.unit, 'bladsze i (!): mniej niż 20 podróży w próbie'].filter(Boolean).join(' · ') }]
           : S.modes.map((m) => ({ color: m.color, label: m.label })),
-      }),
-      ...(ranked ? [listBlock({ title: ranked.title, rows: ranked.rows.slice(0, 12).map((r) => ({ label: r.name, value: r.text + smallText(r.n), sub: `n=${fmt(r.n)}` })) })]
+      })]),
+      ...(!has('list') ? [] : ranked ? [listBlock({ title: ranked.title, rows: ranked.rows.slice(0, 12).map((r) => ({ label: r.name, value: r.text + smallText(r.n), sub: `n=${fmt(r.n)}` })) })]
         : top.length > 1 ? [listBlock({ title: `${partner ? 'Druga strona podróży' : 'Najwięcej podróży'}${perHead ? ` na ${small > 1 ? '1000 mieszkańców' : 'mieszkańca'}` : ''}`,
         rows: top.map((r) => ({ label: r.name, value: (S.freight ? fmt(r.w) : perHead ? fixed(small * r.rate, small > 1 ? 1 : 2) : fmtEst(r.w)) + smallText(r.n),
           sub: `${partner ? `${pctText(r.w / stats.w)} · ` : ''}${num(r.w)}${S.freight ? '' : ' na dobę'} · n=${fmt(r.n)}` })) })] : []),

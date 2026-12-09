@@ -3,7 +3,7 @@ import {
   PAINTS, PER, TRIPS0, areas, breaks, describe, pairs, passing, perOf, perPartner, perPlace, prepare, rings,
   scale, shares, touching, tripsTable,
 } from './trips'
-import { ASK0, sentiment, sentimentNote, diverging, marginOf, shareOf, spanOf, startOpts, surface } from './answers'
+import { ASK0, sentiment, sentimentNote, diverging, marginOf, shareOf, spanOf, startOpts, stepsOf, surface } from './answers'
 import { changes, ringChanges } from './compare'
 import { hashOf, readHash } from './urlState'
 import { everythingTable, filterText, viewTable } from './surveyCards'
@@ -169,6 +169,14 @@ suite('answers', () => {
     expect(diverging(9, 0.6, 0.2, 0)).toEqual([178, 218, 255])
     expect(diverging(9, 0.6, 0.2, 0, false)).toEqual([24, 62, 110])
     expect(spanOf([{ v: 0.9, n: 50 }, { v: 0.5, n: 50 }], 0.6)).toBeGreaterThanOrEqual(0.05)
+    // five equal steps over the range, red to green for a good answer
+    const st = stepsOf([0.31, 0.5, 0.79], 1)
+    expect(st.edges[0]).toBeCloseTo(0.31)
+    expect(st.edges[5]).toBeCloseTo(0.79)
+    expect(st.color(0.31)).toEqual([215, 48, 31])
+    expect(st.color(0.79)).toEqual([26, 152, 80])
+    expect(stepsOf([0.31, 0.79], -1).color(0.79)).toEqual([215, 48, 31])
+    expect(stepsOf([0.5, 0.51], 0).edges[5] - stepsOf([0.5, 0.51], 0).edges[0]).toBeCloseTo(0.05)
   })
   it('averages numbers', () => {
     const q = { key: 'cars0', number: 1, unit: 'aut', per: 'aut na 1000', sd: 0.8, rhoMean: [0.1, 0.1], options: ['brak', '1', '2'], good: [], rho: [[0, 0], [0, 0], [0, 0]],

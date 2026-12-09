@@ -7,6 +7,7 @@ import {
 import { MapTooltip, TipNote } from '@bartor-net/ui-kit/map'
 import { HeatImage, ZoneLayer } from './ZoneLayer'
 import Bars from './Bars'
+import { CardParts, useCardParts } from './CardParts'
 import { fillBoost, uiDark } from './ink'
 import { WorksBlock } from './WorksLayer'
 import { districtOf, useWorks, worksIn } from './works'
@@ -15,7 +16,7 @@ import Stack, { Bar, KINDS, ORDERED, SCALE } from './Stack'
 import { answersCard, answersName, draw, everythingTable, viewTable } from './surveyCards'
 import {
   answersTable, meanDigits, meanLabel, meanOf, onMean, perPeopleOf, valueOf, clampOpts, diverging, isNone, isWhole, pickWarning, togglePick, fullName, marginOf, gapOf, oneAsker, optionShares, rgb, rowAt, sentiment, sentimentNote, sentimentOf,
-  SENT_COLOR, shareOf, spanOf, startOpts, surface, valuesOf,
+  SENT_COLOR, shareOf, spanOf, startOpts, stepsOf, surface, valuesOf,
 } from './answers'
 
 // Too few answers for a colour of its own.
@@ -48,7 +49,15 @@ export function useAnswers(A, Z, a0, tab) {
   const heat = useMemo(() => (q && Z && a.level === 'h'
     && !isNone(q, opts) ? surface(q, group, opts, Z.zones, { km: a.km, box: BOX, raw: a.raw }) : null), [q, group, opts, Z, a.level, a.km, a.raw])
   const sent = q ? sentiment(q, opts) : 0
-  return q && Z ? { A, Z, a, q, group, opts, city, mid, vals, span, heat, sent } : null
+  // the map's steps, over the places with enough answers, or over the smooth map
+  const steps = useMemo(() => {
+    if (!q) return null
+    const enoughHere = ENOUGH[a0.level === 'd' ? 'd' : 'z']
+    const values = heat ? Array.from(heat.v).filter((x, i) => heat.n[i] >= 15) : vals.filter((y) => y.n >= enoughHere).map((y) => y.v)
+    const share = !onMean(q, opts)
+    return (dark) => stepsOf(values, sent, { dark, share, digits: meanDigits(q) })
+  }, [q, opts, sent, vals, heat, a0.level])
+  return q && Z ? { A, Z, a, q, group, opts, city, mid, vals, span, heat, sent, steps } : null
 }
 
 /** Colours of a question's answers: good to bad, or kinds of things. */
@@ -76,18 +85,19 @@ const marginText = (q, opts, m) => (m == null ? '' : onMean(q, opts) ? `±${fixe
 const enough = (a) => ENOUGH[a.level === 'd' ? 'd' : 'z']
 
 export function AnswersMap({ x, onPick, dark }) {
-  const { a, q, opts, mid, span, vals, heat, sent } = x
+  const { a, q, opts, mid, vals, heat, steps } = x
+  const sc = useMemo(() => steps(dark), [steps, dark])
   const picked = useMemo(() => new Set(a.place ? [a.place] : []), [a.place])
   const blur = (v) => (!a.raw && !!q.opinion && oneAsker(v.row)) || Math.abs(v.v - mid) < gapOf(q, v.row, opts, a.raw)
   const items = useMemo(() => vals.map((v) => ({
-    ...v, color: v.v == null ? null : rgb(diverging(v.v, mid, span, sent, dark)),
+    ...v, color: v.v == null ? null : rgb(sc.color(v.v)),
     alpha: v.v == null ? null : Math.min(0.85, (0.12 + 0.5 * Math.min(1, v.n / enough(a))) * fillBoost()) * (blur(v) ? 0.5 : 1),
     // a difference the sample cannot tell from none, or a place of one interviewer
     faint: v.v != null && blur(v),
-  })), [vals, a, mid, span, sent, q, opts, dark])
+  })), [vals, a, mid, sc, q, opts])
   return (
     <>
-      {heat && <HeatImage surface={heat} mid={mid} span={span} sent={sent} dark={dark} />}
+      {heat && <HeatImage surface={heat} colorOf={sc.color} />}
       <ZoneLayer items={items} picked={picked} onPick={onPick} quiet={!!heat} tip={({ p, row, v, n }) => (
         <MapTooltip sticky>
           <b>{p.name}</b>{p.level === 'z' && <TipNote> · {p.district}</TipNote>}<br />
@@ -105,16 +115,16 @@ export function AnswersMap({ x, onPick, dark }) {
 }
 
 export function answersLegend({ x, dark = true }) {
-  const { a, q, opts, mid, span, sent } = x
+  const { a, q, opts, mid, steps } = x
+  const sc = steps(dark)
   const warning = pickWarning(q, opts)
   if (warning) return [{ title: fullName(q) }, { note: warning }, { note: 'wybierz odpowiedzi z listy albo z wykresu' }]
   return [
     { title: fullName(q) },
     { note: optText(q, opts) },
-    ...[-1, -0.5, 0, 0.5, 1].map((t) => ({
-      color: rgb(diverging(mid + t * span, mid, span, sent, dark)),
-      label: t === 0 ? `${valText(q, opts, mid)} — średnia Wrocławia` : `${valText(q, opts, Math.max(0, onMean(q, opts) ? mid + t * span : Math.min(1, mid + t * span)))}${Math.abs(t) === 1 ? (t < 0 ? ' i mniej' : ' i więcej') : ''}`,
-    })),
+    // the highest first, as most legends read
+    ...[4, 3, 2, 1, 0].map((k) => ({ color: rgb(sc.ramp[k]), label: `${valText(q, opts, sc.edges[k])} – ${valText(q, opts, sc.edges[k + 1])}` })),
+    { note: `Wrocław: ${valText(q, opts, mid)}` },
     { note: sentimentNote(q, opts, dark) },
     { note: a.level === 'h' ? `wygładzone w promieniu ok. ${String(a.km).replace('.', ',')} km; blade = mało odpowiedzi`
       : `blade = mało odpowiedzi lub różnica w granicach błędu; (!) = poniżej ${FEW_ANSWERS}` },
@@ -239,7 +249,8 @@ export function AnswersPanel({ x, setA, onClose, loadAll }) {
   const works = worksIn(useWorks(), p ? [districtOf(p)] : [])
   const around = !p && rowAt(q, group, 'a', 'out')
   const name = answersName(x, p)
-  const spec = () => answersCard({ x, p, row, by, gname, ranked, colors, optLabel: optText(q, opts), text: (y) => valText(q, opts, y), mtext: (r) => mg(r), legend: answersLegend({ x, dark: false }).filter((l) => l.color) })
+  const card = useCardParts('answers', ['all', 'value', 'map', 'groups'], ['all', 'car', 'pt', 'act'])
+  const spec = () => answersCard({ x, p, row, by, gname, ranked, colors, parts: card.parts, groups: card.groups, optLabel: optText(q, opts), text: (y) => valText(q, opts, y), mtext: (r) => mg(r), legend: answersLegend({ x, dark: false }).filter((l) => l.color) })
   return (
     <DetailsPanel pill={p ? (p.level === 'z' ? `rejon ${p.id}` : p.city ? 'osiedle' : 'gmina') : 'ankieta'} color="#d6541c"
       title={fullName(q)} subtitle={`${p ? p.name : 'Mieszkańcy Wrocławia'} · ${gname}`} onClose={onClose}
@@ -252,6 +263,8 @@ export function AnswersPanel({ x, setA, onClose, loadAll }) {
         {p && <Fact label="Wrocław">{valText(q, opts, mid)}</Fact>}
         {around && <Fact label="Gminy wokół">{valText(q, opts, valueOf(q, around, opts))}</Fact>}
       </Facts>
+      {row && <CardParts card={card} items={[{ key: 'all', label: 'wszystkie odpowiedzi' }, { key: 'value', label: 'wynik' }, { key: 'map', label: 'mapa' }, { key: 'groups', label: 'według grup' }]}
+        groups={A.groups.filter((g) => q.tab[g.key])} />}
       {warning && <Warn>{warning}</Warn>}
       {!a.raw && q.model?.halves != null && q.model.halves < 0.3 && (
         <Warn>Układ osiedli w tym pytaniu się nie powtarza: dwie losowe połowy ankieterów dają różne mapy. Pewniejsze są wynik całego miasta i różnice między grupami.</Warn>

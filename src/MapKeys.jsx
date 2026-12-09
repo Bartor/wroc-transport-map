@@ -6,18 +6,27 @@ const CSS = `
 .map-keys { position: absolute; left: 12px; bottom: 26px; z-index: 500; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; pointer-events: none; max-height: calc(100% - 130px); }
 .map-keys > * { pointer-events: auto; }
 .map-keys .kit-map-legend { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
-.map-keys .showing { min-height: 0; overflow-y: auto; width: 260px; box-sizing: border-box; }
+.map-keys .showing { min-height: 0; overflow-y: auto; width: 280px; box-sizing: border-box; font-size: .76rem; color: var(--kit-soft); gap: .35rem; }
 .map-keys .showing.closed { width: auto; }
-.map-keys .showing b.head { display: flex; align-items: center; gap: .4rem; padding-right: 1rem; }
-.map-keys .showing dl { display: grid; grid-template-columns: auto 1fr auto; gap: .2rem .55rem; margin: .1rem 0 0; align-items: baseline; }
+.map-keys .showing .top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.map-keys .showing .kicker { font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--kit-dim); font-weight: 600; }
+.map-keys .showing .fold { border: 1px solid var(--kit-line); background: var(--kit-control); color: var(--kit-dim); border-radius: 5px; cursor: pointer; font: inherit; font-size: .68rem; padding: 1px 7px; }
+.map-keys .showing .fold:hover { color: var(--kit-text); border-color: var(--kit-line-hover); }
+.map-keys .showing .title { display: flex; align-items: center; gap: .45rem; color: var(--kit-text); font-weight: 600; font-size: .82rem; }
+.map-keys .showing .title i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.map-keys .showing dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem .6rem; margin: 0; align-items: baseline; }
 .map-keys .showing dt { color: var(--kit-dim); }
 .map-keys .showing dd { margin: 0; color: var(--kit-text); overflow-wrap: anywhere; }
-.map-keys .showing button.undo { border: 0; background: none; color: var(--kit-dim); cursor: pointer; padding: 0 3px; font: inherit; font-size: .85rem; line-height: 1; }
-.map-keys .showing button.undo:hover { color: var(--kit-text); }
-.map-keys .showing .warn { color: #f2c14e; }
+.map-keys .showing .pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.map-keys .showing .pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; border: 1px solid var(--kit-accent); background: var(--kit-accent-dark);
+  color: var(--kit-accent-text); border-radius: 999px; padding: 2px 4px 2px 9px; font: inherit; font-size: .72rem; cursor: pointer; text-align: left; }
+.map-keys .showing .pill b { font-weight: 600; }
+.map-keys .showing .pill .x { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--kit-accent); color: var(--kit-on-accent); font-size: .6rem; flex: none; }
+.map-keys .showing .pill:hover { filter: brightness(1.15); }
+.map-keys .showing .warn { color: var(--kit-warn); }
 @media (max-width: 760px) {
   .map-keys { top: 10px; right: 10px; left: auto; bottom: auto; align-items: flex-end; max-height: 60%; }
-  .map-keys .showing:not(.closed) { padding-top: .5rem; width: min(70vw, 260px); }
+  .map-keys .showing:not(.closed) { width: min(74vw, 280px); }
 }
 `
 
@@ -35,25 +44,37 @@ export function MapKeys({ info, children }) {
 function Showing({ info }) {
   const [open, setOpen] = useState(() => !isPhone())
   if (!open) {
-    return <button type="button" className="kit-map-legend closed showing" onClick={() => setOpen(true)}>Wyświetlanie</button>
+    return <button type="button" className="kit-map-legend closed showing" onClick={() => setOpen(true)} aria-expanded="false">Wyświetlanie ▸</button>
   }
+  const plain = info.rows.filter((r) => !r.clear)
+  const picked = info.rows.filter((r) => r.clear)
   return (
     <div className="kit-map-legend showing" role="region" aria-label="Wyświetlanie">
-      <button type="button" className="kit-legend-close" aria-label="Zwiń wyświetlanie" onClick={() => setOpen(false)}>×</button>
-      <b className="head"><i style={{ background: info.color }} />{info.title}</b>
+      <div className="top">
+        <span className="kicker">Wyświetlanie</span>
+        <button type="button" className="fold" aria-expanded="true" onClick={() => setOpen(false)}>zwiń ▾</button>
+      </div>
+      <div className="title"><i style={{ background: info.color }} />{info.title}</div>
       <dl>
-        {info.rows.map((r) => (
+        {plain.map((r) => (
           <Fragment key={r.label}>
             <dt>{r.label}</dt>
-            <dd style={r.filter ? { fontWeight: 600 } : undefined}>
-              {r.warn && <span className="warn">(!) </span>}{r.value}{r.note && <span className="warn"> — {r.note}</span>}
-            </dd>
-            {r.clear
-              ? <button type="button" className="undo" title={`Usuń: ${r.label}`} aria-label={`Usuń: ${r.label}`} onClick={r.clear}>×</button>
-              : <span />}
+            <dd>{r.warn && <span className="warn">(!) </span>}{r.value}{r.note && <span className="warn"> — {r.note}</span>}</dd>
           </Fragment>
         ))}
       </dl>
+      {picked.length > 0 && (
+        <>
+          <span className="kicker">Wybrane — naciśnij, aby usunąć</span>
+          <div className="pills">
+            {picked.map((r) => (
+              <button key={r.label} type="button" className="pill" onClick={r.clear} title={`Usuń: ${r.label}`}>
+                <span>{r.label}: <b>{r.value}</b>{r.warn ? ' (!)' : ''}</span><span className="x" aria-hidden="true">✕</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   )
 }

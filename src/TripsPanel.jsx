@@ -15,6 +15,7 @@ import {
   FEW, THIN, averages, averagesTable, countMargin, meanFor, meanNote, meanText, crossTab, crossTable, passing, perSpot, placeName, placesTable, shares, touching, tripRow, tripsTable,
 } from './trips'
 import { draw, tripsCard, tripsName } from './surveyCards'
+import { CardParts, useCardParts } from './CardParts'
 import { WorksBlock } from './WorksLayer'
 import { districtOf, useWorks, worksIn } from './works'
 import { KM_NOTE, StatChips, WAYS, WAY_TEXT, flowLines, painted, pctText, statIn, unitOf } from './TripsView'
@@ -125,10 +126,12 @@ export default function TripsPanel({ x, setT, period, onClose }) {
 
   const means = useMemo(() => averages(S, idx), [S, idx])
   const works = worksIn(useWorks(), places.map(districtOf))
+  const card = useCardParts('trips', ['modes', 'means', 'byMode', 'charts', 'map', 'list'])
   const fname = tripsName(title, period, x.way, t.filters)
   const spec = () => {
     const paint = painted(x)
     return tripsCard({
+      parts: card.parts,
       x, title, period, paint, wayName: WAY_TEXT[x.way], lines: flowLines(x),
       legendTitle: show !== 'areas' ? 'Połączenia — pasy: środki transportu' : paint.stat ? paint.title : partner ? `${x.way === 'from' ? 'Dokąd' : x.way === 'to' ? 'Skąd' : 'Druga strona podróży'} — ${paint.unit}` : paint.title,
       means,
@@ -171,6 +174,8 @@ export default function TripsPanel({ x, setT, period, onClose }) {
         <Chips small label="Aktywne filtry — naciśnij, aby usunąć" onPick={(key) => { const { [key]: _, ...rest } = t.filters; setT({ ...t, filters: rest }) }}
           items={active.map((d) => ({ key: d.key, on: true, label: `${d.label}: ${t.filters[d.key].map((i) => d.options[i]?.label).join(', ')} ×` }))} />
       )}
+      {stats.n > 0 && <CardParts card={card} items={[{ key: 'modes', label: 'podział' }, { key: 'means', label: 'średnie' }, { key: 'byMode', label: 'średnie według środka' },
+        { key: 'charts', label: 'cel i długość' }, { key: 'map', label: 'mapa' }, { key: 'list', label: 'lista obszarów' }]} />}
       {link && (
         <Hint>
           Podróże tej linii: {link.a === link.b ? 'zaczęte i skończone w obszarze' : <>z {placeName(link.a)} do {placeName(link.b)} {S.freight ? fmt(link.there) : fmtEst(link.there)}, z powrotem {S.freight ? fmt(link.back) : fmtEst(link.back)}</>}
