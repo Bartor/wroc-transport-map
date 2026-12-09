@@ -177,6 +177,10 @@ suite('answers', () => {
     expect(st.color(0.79)).toEqual([26, 152, 80])
     expect(stepsOf([0.31, 0.79], -1).color(0.79)).toEqual([215, 48, 31])
     expect(stepsOf([0.5, 0.51], 0).edges[5] - stepsOf([0.5, 0.51], 0).edges[0]).toBeCloseTo(0.05)
+    // what is neither good nor bad runs red to green too, and turns round
+    expect(stepsOf([0.31, 0.79], 0).color(0.79)).toEqual([26, 152, 80])
+    expect(stepsOf([0.31, 0.79], 0, { flip: true }).color(0.79)).toEqual([215, 48, 31])
+    expect(stepsOf([0.31, 0.79], -1, { flip: true }).color(0.79)).toEqual([26, 152, 80])
   })
   it('averages numbers', () => {
     const q = { key: 'cars0', number: 1, unit: 'aut', per: 'aut na 1000', sd: 0.8, rhoMean: [0.1, 0.1], options: ['brak', '1', '2'], good: [], rho: [[0, 0], [0, 0], [0, 0]],

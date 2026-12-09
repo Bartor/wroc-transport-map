@@ -55,8 +55,8 @@ export function useAnswers(A, Z, a0, tab) {
     const enoughHere = ENOUGH[a0.level === 'd' ? 'd' : 'z']
     const values = heat ? Array.from(heat.v).filter((x, i) => heat.n[i] >= 15) : vals.filter((y) => y.n >= enoughHere).map((y) => y.v)
     const share = !onMean(q, opts)
-    return (dark) => stepsOf(values, sent, { dark, share, digits: meanDigits(q) })
-  }, [q, opts, sent, vals, heat, a0.level])
+    return stepsOf(values, sent, { flip: a0.flip, share, digits: meanDigits(q) })
+  }, [q, opts, sent, vals, heat, a0.level, a0.flip])
   return q && Z ? { A, Z, a, q, group, opts, city, mid, vals, span, heat, sent, steps } : null
 }
 
@@ -86,7 +86,7 @@ const enough = (a) => ENOUGH[a.level === 'd' ? 'd' : 'z']
 
 export function AnswersMap({ x, onPick, dark }) {
   const { a, q, opts, mid, vals, heat, steps } = x
-  const sc = useMemo(() => steps(dark), [steps, dark])
+  const sc = steps
   const picked = useMemo(() => new Set(a.place ? [a.place] : []), [a.place])
   const blur = (v) => (!a.raw && !!q.opinion && oneAsker(v.row)) || Math.abs(v.v - mid) < gapOf(q, v.row, opts, a.raw)
   const items = useMemo(() => vals.map((v) => ({
@@ -115,8 +115,7 @@ export function AnswersMap({ x, onPick, dark }) {
 }
 
 export function answersLegend({ x, dark = true }) {
-  const { a, q, opts, mid, steps } = x
-  const sc = steps(dark)
+  const { a, q, opts, mid, steps: sc } = x
   const warning = pickWarning(q, opts)
   if (warning) return [{ title: fullName(q) }, { note: warning }, { note: 'wybierz odpowiedzi z listy albo z wykresu' }]
   return [
@@ -125,7 +124,7 @@ export function answersLegend({ x, dark = true }) {
     // the highest first, as most legends read
     ...[4, 3, 2, 1, 0].map((k) => ({ color: rgb(sc.ramp[k]), label: `${valText(q, opts, sc.edges[k])} – ${valText(q, opts, sc.edges[k + 1])}` })),
     { note: `Wrocław: ${valText(q, opts, mid)}` },
-    { note: sentimentNote(q, opts, dark) },
+    { note: sentimentNote(q, opts, a.flip) },
     { note: a.level === 'h' ? `wygładzone w promieniu ok. ${String(a.km).replace('.', ',')} km; blade = mało odpowiedzi`
       : `blade = mało odpowiedzi lub różnica w granicach błędu; (!) = poniżej ${FEW_ANSWERS}` },
   ]
@@ -176,6 +175,8 @@ export function AnswersControls({ x, setA }) {
             { key: 'd', label: 'Osiedla', on: a.level === 'd' },
             { key: 'z', label: 'Rejony', on: a.level === 'z' }, { key: 'h', label: 'Mapa wygładzona', on: a.level === 'h' }]} />
         </Field>
+        <Toggle checked={!!a.flip} onChange={(flip) => set({ flip })} label="Odwróć kolory"
+          help={<p>Zielony jest zwykle tam, gdzie lepiej — albo, przy faktach, gdzie więcej. Odwrócenie zamienia końce: zielony tam, gdzie mniej.</p>} />
         {!!q.opinion && <Toggle checked={!a.raw} onChange={(on) => set({ raw: !on })} label="Skoryguj o ankietera" help={(
           <>
             <p>
@@ -269,7 +270,7 @@ export function AnswersPanel({ x, setA, onClose, loadAll }) {
       {!a.raw && q.model?.halves != null && q.model.halves < 0.3 && (
         <Warn>Układ osiedli w tym pytaniu się nie powtarza: dwie losowe połowy ankieterów dają różne mapy. Pewniejsze są wynik całego miasta i różnice między grupami.</Warn>
       )}
-      {!a.raw && q.opinion && p && oneAsker(row) && <Warn>Prawie wszystkich tutaj pytał jeden ankieter, więc obszaru nie da się ocenić osobno: wynik to wzór miasta i to, kim są tutejsi badani.</Warn>}
+      {!a.raw && !!q.opinion && p && oneAsker(row) && <Warn>Prawie wszystkich tutaj pytał jeden ankieter, więc obszaru nie da się ocenić osobno: wynik to wzór miasta i to, kim są tutejsi badani.</Warn>}
       {optText(q, opts).length > 34 && <Hint>„{optText(q, opts)}”</Hint>}
       {row && row[0] < 30 && <Warn>Tylko {row[0]} odpowiedzi — to za mało, by oceniać ten obszar osobno.</Warn>}
       <WorksBlock works={works} hint="Odpowiedzi o codziennych podróżach mogą być pod wpływem remontu." />

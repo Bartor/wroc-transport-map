@@ -424,10 +424,10 @@ export function answersCard({ x, p, row, by: all, gname, ranked, colors, legend,
       ...(!q.multi && has('value') ? [(ctx, y, k) => k.para(ctx, `${optLabel}: ${text(v)} ${mtext(row)}${perPeopleOf(row) != null ? ` · ${fmt(perPeopleOf(row))} ${q.per}` : ''}`, k.PAD, y, k.W - 2 * k.PAD, 21, '#c2410c', 700) + 18] : []),
       ...(!has('map') ? [] : [mapBlock({
         title: `${optLabel} — ${a.level === 'h' ? 'mapa wygładzona' : a.level === 'd' ? 'według osiedli' : 'według rejonów'}`,
-        fit: fitOf(places, picked), legend: pickWarning(q, opts) ? [{ note: pickWarning(q, opts) }] : [...legend, { note: sentimentNote(q, opts, false) }], heat: heat && { surface: heat, color: x.steps(false).color }, border: cityBorder(places),
+        fit: fitOf(places, picked), legend: pickWarning(q, opts) ? [{ note: pickWarning(q, opts) }] : [...legend, { note: sentimentNote(q, opts, a.flip) }], heat: heat && { surface: heat, color: x.steps.color }, border: cityBorder(places),
         areas: vals.map((t) => ({
           rings: t.p.rings, on: picked.has(t.p.key), c: t.p.c,
-          color: t.v == null ? null : rgb(x.steps(false).color(t.v)),
+          color: t.v == null ? null : rgb(x.steps.color(t.v)),
           alpha: t.v == null ? null : (0.25 + 0.75 * Math.min(1, t.n / enough)) * (Math.abs(t.v - mid) < gapOf(q, t.row, opts, a.raw) ? 0.5 : 1),
           faint: t.v != null && Math.abs(t.v - mid) < gapOf(q, t.row, opts, a.raw),
           name: a.level === 'h' ? null : t.p.name, text: t.v == null ? null : text(t.v) + smallText(t.n, FEW_ANSWERS),

@@ -62,6 +62,7 @@ function ofAnswers({ x, setA, works }) {
       warn: !!pickWarning(q, opts) },
     { label: 'Kto', value: A.groups.find((g) => g.key === group).label, clear: group !== 'all' ? () => setA((s) => ({ ...s, group: 'all' })) : null },
     { label: 'Widok', value: { d: 'osiedla', z: 'rejony', h: `wygładzony, ok. ${String(a.km).replace('.', ',')} km` }[a.level] },
+    ...(a.flip ? [{ label: 'Kolory', value: 'odwrócone', clear: () => setA((s) => ({ ...s, flip: false })) }] : []),
     ...(q.opinion ? [{ label: 'Ankieter', value: a.raw ? 'bez korekty' : 'skorygowane', clear: a.raw ? () => setA((s) => ({ ...s, raw: false })) : null }] : []),
     ...(p ? [{ label: 'Obszar', value: p.name, clear: () => setA((s) => ({ ...s, place: null })) }] : []),
     { label: 'Próba', value: `${fmt(city?.[0])} ${q.home ? 'gospodarstw' : 'osób'} we Wrocławiu` },

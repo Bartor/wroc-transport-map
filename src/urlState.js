@@ -73,6 +73,7 @@ function readAsk(q) {
     km: q.has('km') && +q.get('km') >= 0.5 && +q.get('km') <= 2.5 ? +q.get('km') : undefined,
     place: q.get('z') || undefined,
     raw: q.get('raw') === '1' ? true : undefined,
+    flip: q.get('fl') === '1' ? true : undefined,
   })
 }
 
@@ -103,6 +104,7 @@ function putAsk(q, a) {
   if (a.level === 'h' && a.km !== 1) q.set('km', String(a.km))
   if (a.place) q.set('z', a.place)
   if (a.raw) q.set('raw', '1')
+  if (a.flip) q.set('fl', '1')
 }
 
 /** What the address asks for; absent keys stay undefined. */

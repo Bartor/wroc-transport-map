@@ -11,7 +11,7 @@
 // interviewer's part taken off (etl/trips.py), and margins allow for it.
 
 // What the answers view starts with.
-export const ASK0 = { q: 'tram', opts: null, group: 'all', level: 'd', km: 1, place: null, raw: false }
+export const ASK0 = { q: 'tram', opts: null, group: 'all', level: 'd', km: 1, place: null, raw: false, flip: false }
 
 /** A row for a place, or null where too few were asked. */
 export const rowAt = (q, group, level, key) => q.tab[group]?.[level]?.[key] || null
@@ -192,11 +192,12 @@ export const sentiment = (q, opts) => {
 }
 /** Opinions on a change are for and against; the rest is better and worse. */
 export const isOpinion = (q) => ['tram', 'bike', 'cars'].includes(q.key)
-export function sentimentNote(q, opts, dark = true) {
+export function sentimentNote(q, opts, flip = false) {
   const s = sentiment(q, opts)
-  if (!s) return `${dark ? 'jaśniejszy' : 'ciemniejszy'} = ${onMean(q, opts) ? 'więcej' : 'częściej'}; pięć równych przedziałów`
-  return isOpinion(q) ? 'zielony = większe poparcie zmiany, czerwony = mniejsze; pięć równych przedziałów'
-    : 'zielony = lepiej, czerwony = gorzej; pięć równych przedziałów'
+  const [hi, lo] = !s ? (onMean(q, opts) ? ['więcej', 'mniej'] : ['częściej', 'rzadziej'])
+    : isOpinion(q) ? ['większe poparcie zmiany', 'mniejsze'] : ['lepiej', 'gorzej']
+  const [g, r] = flip ? [lo, hi] : [hi, lo]
+  return `zielony = ${g}, czerwony = ${r}; pięć równych przedziałów`
 }
 
 // From low to high, through grey at the city's own share. What is neither good
@@ -214,13 +215,14 @@ const PLAIN_LIGHT = [...PLAIN].reverse()
 export const SENT_COLOR = { 1: '#1fa187', [-1]: '#d6541c', 0: '#3f8bd0' }
 const mix = (x, y, t) => x.map((v, i) => Math.round(v + (y[i] - v) * t))
 
-// Five steps of one width over what the places show: red for the worst to
-// green for the best where an answer is good or bad, one hue where it is neither.
+// Five steps of one width over what the places show, red to green: from the
+// worst to the best where an answer is good or bad, from the least to the most
+// where it is neither; either can be turned round.
 const GREEN_RED = [[215, 48, 31], [252, 141, 89], [254, 224, 139], [145, 207, 96], [26, 152, 80]]
 
 /** Equal steps from the lowest to the highest value of the places that have
  *  enough answers, on whole percents (or the number's own digits). */
-export function stepsOf(values, sent, { dark = true, share = true, digits = 2 } = {}) {
+export function stepsOf(values, sent, { flip = false, share = true, digits = 2 } = {}) {
   const v = values.filter((x) => x != null && Number.isFinite(x))
   const unit = share ? 0.01 : 10 ** -digits
   let lo = v.length ? Math.floor(Math.min(...v) / unit + 1e-6) * unit : 0
@@ -228,7 +230,7 @@ export function stepsOf(values, sent, { dark = true, share = true, digits = 2 } 
   if (hi - lo < 5 * unit) hi = lo + 5 * unit
   if (share) { lo = Math.max(0, lo); hi = Math.min(1, Math.max(hi, lo + 5 * unit)) }
   const step = (hi - lo) / 5
-  const ramp = sent > 0 ? GREEN_RED : sent < 0 ? [...GREEN_RED].reverse() : dark ? PLAIN : PLAIN_LIGHT
+  const ramp = (sent < 0) !== flip ? [...GREEN_RED].reverse() : GREEN_RED
   const at = (x) => Math.max(0, Math.min(4, Math.floor((x - lo) / step + 1e-9)))
   return { edges: [0, 1, 2, 3, 4, 5].map((i) => lo + i * step), ramp, color: (x) => ramp[at(x)] }
 }
