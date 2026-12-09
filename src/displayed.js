@@ -65,6 +65,8 @@ function ofAnswers({ x, setA, works }) {
       choose: [['d', 'osiedla'], ['z', 'rejony'], ['h', 'wygładzony']].map(([key, label]) => ({ key, label, on: a.level === key })) },
     ...(a.level === 'h' ? [{ label: 'Promień', onPick: (km) => setA((s) => ({ ...s, km: +km })),
       choose: [0.5, 1, 1.5, 2, 2.5].map((km) => ({ key: String(km), label: `${String(km).replace('.', ',')} km`, on: a.km === km })) }] : []),
+    { label: 'Blade', onPick: (k) => setA((s) => ({ ...s, fade: k === 'on' })),
+      choose: [{ key: 'off', label: 'nie', on: !a.fade }, { key: 'on', label: 'mało odpowiedzi, niepewne', on: !!a.fade }] },
     { label: 'Kolory', onPick: (k) => setA((s) => ({ ...s, flip: k === 'flip' })),
       choose: [{ key: 'plain', label: 'zwykłe', on: !a.flip },
         { key: 'flip', label: 'odwrócone', on: !!a.flip }] },

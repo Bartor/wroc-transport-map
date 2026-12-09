@@ -74,6 +74,7 @@ function readAsk(q) {
     place: q.get('z') || undefined,
     raw: q.get('raw') === '1' ? true : undefined,
     flip: q.get('fl') === '1' ? true : undefined,
+    fade: q.get('fd') === '1' ? true : undefined,
   })
 }
 
@@ -105,6 +106,7 @@ function putAsk(q, a) {
   if (a.place) q.set('z', a.place)
   if (a.raw) q.set('raw', '1')
   if (a.flip) q.set('fl', '1')
+  if (a.fade) q.set('fd', '1')
 }
 
 /** What the address asks for; absent keys stay undefined. */

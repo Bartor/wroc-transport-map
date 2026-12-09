@@ -88,16 +88,17 @@ export function AnswersMap({ x, onPick, dark }) {
   const { a, q, opts, mid, vals, heat, steps } = x
   const sc = steps
   const picked = useMemo(() => new Set(a.place ? [a.place] : []), [a.place])
-  const blur = (v) => (!a.raw && !!q.opinion && oneAsker(v.row)) || Math.abs(v.v - mid) < gapOf(q, v.row, opts, a.raw)
+  // faded, if asked: a place of few answers, of one interviewer, or no clearer than the error
+  const blur = (v) => a.fade && ((!a.raw && !!q.opinion && oneAsker(v.row)) || Math.abs(v.v - mid) < gapOf(q, v.row, opts, a.raw))
   const items = useMemo(() => vals.map((v) => ({
     ...v, color: v.v == null ? null : rgb(sc.color(v.v)),
-    alpha: v.v == null ? null : Math.min(0.85, (0.12 + 0.5 * Math.min(1, v.n / enough(a))) * fillBoost()) * (blur(v) ? 0.5 : 1),
+    alpha: v.v == null ? null : Math.min(0.85, (0.12 + 0.5 * (a.fade ? Math.min(1, v.n / enough(a)) : 1)) * fillBoost()) * (blur(v) ? 0.5 : 1),
     // a difference the sample cannot tell from none, or a place of one interviewer
     faint: v.v != null && blur(v),
   })), [vals, a, mid, sc, q, opts])
   return (
     <>
-      {heat && <HeatImage surface={heat} colorOf={sc.color} />}
+      {heat && <HeatImage surface={heat} colorOf={sc.color} fade={a.fade} />}
       <ZoneLayer items={items} picked={picked} onPick={onPick} quiet={!!heat} tip={({ p, row, v, n }) => (
         <MapTooltip sticky>
           <b>{p.name}</b>{p.level === 'z' && <TipNote> · {p.district}</TipNote>}<br />
@@ -125,8 +126,8 @@ export function answersLegend({ x, dark = true }) {
     ...[4, 3, 2, 1, 0].map((k) => ({ color: rgb(sc.ramp[k]), label: `${valText(q, opts, sc.edges[k])} – ${valText(q, opts, sc.edges[k + 1])}` })),
     { note: `Wrocław: ${valText(q, opts, mid)}` },
     { note: sentimentNote(q, opts, a.flip) },
-    { note: a.level === 'h' ? `wygładzone w promieniu ok. ${String(a.km).replace('.', ',')} km; blade = mało odpowiedzi`
-      : `blade = mało odpowiedzi lub różnica w granicach błędu; (!) = poniżej ${FEW_ANSWERS}` },
+    { note: a.level === 'h' ? `wygładzone w promieniu ok. ${String(a.km).replace('.', ',')} km${a.fade ? '; blade = mało odpowiedzi' : ''}`
+      : `${a.fade ? 'blade = mało odpowiedzi lub różnica w granicach błędu; ' : ''}(!) = poniżej ${FEW_ANSWERS} odpowiedzi` },
   ]
 }
 
@@ -147,8 +148,8 @@ export function AnswersControls({ x, setA }) {
           <p>
             Odpowiedzi z badania ankietowego KBR 2024, według miejsca zamieszkania. Kolory idą od czerwonego do zielonego w pięciu
             równych przedziałach, od najniższej do najwyższej wartości na mapie: zielony to lepiej albo większe poparcie zmiany,
-            a przy faktach, jak liczba samochodów, — więcej. „Odwrócone” zamienia końce. Blade są obszary z małą liczbą
-            odpowiedzi albo różnicą od Wrocławia w granicach błędu.
+            a przy faktach, jak liczba samochodów, — więcej. „Odwrócone” zamienia końce. Można też wybrać, by
+            obszary z małą liczbą odpowiedzi albo różnicą od Wrocławia w granicach błędu były blade.
           </p>
           <p>
             Osiedla i rejony pokazują same odpowiedzi; mapa wygładzona uśrednia odpowiedzi z okolicy, więc mniej zależy od

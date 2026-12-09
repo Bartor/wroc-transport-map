@@ -11,7 +11,7 @@
 // interviewer's part taken off (etl/trips.py), and margins allow for it.
 
 // What the answers view starts with.
-export const ASK0 = { q: 'tram', opts: null, group: 'all', level: 'd', km: 1, place: null, raw: false, flip: false }
+export const ASK0 = { q: 'tram', opts: null, group: 'all', level: 'd', km: 1, place: null, raw: false, flip: false, fade: false }
 
 /** A row for a place, or null where too few were asked. */
 export const rowAt = (q, group, level, key) => q.tab[group]?.[level]?.[key] || null

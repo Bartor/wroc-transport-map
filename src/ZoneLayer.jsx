@@ -94,7 +94,7 @@ export function Arcs({ flows, width = 6 }) {
 }
 
 /** A smoothed surface as a picture over the map; thin ground fades out. */
-export function HeatImage({ surface, colorOf, full = 60 }) {
+export function HeatImage({ surface, colorOf, fade = true, full = 60 }) {
   const url = useMemo(() => {
     const { v, n, cols, rows } = surface
     const cv = document.createElement('canvas')
@@ -105,11 +105,12 @@ export function HeatImage({ surface, colorOf, full = 60 }) {
     for (let i = 0; i < v.length; i++) {
       if (Number.isNaN(v[i])) continue
       const c = colorOf(v[i])
-      img.data.set([c[0], c[1], c[2], Math.round(205 * Math.min(1, n[i] / full) ** 0.8)], i * 4)
+      // unfaded, only ground with next to no answers stays clear
+      img.data.set([c[0], c[1], c[2], fade ? Math.round(205 * Math.min(1, n[i] / full) ** 0.8) : n[i] >= 3 ? 205 : 0], i * 4)
     }
     g.putImageData(img, 0, 0)
     return cv.toDataURL()
-  }, [surface, colorOf, full])
+  }, [surface, colorOf, fade, full])
   const [s, w, n, e] = surface.box
   return <ImageOverlay url={url} bounds={[[s, w], [n, e]]} opacity={0.85} interactive={false} />
 }
