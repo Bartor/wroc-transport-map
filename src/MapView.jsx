@@ -8,6 +8,7 @@ import {
 } from '@bartor-net/ui-kit/map'
 import NetworkLayer, { NETWORK_LEGEND } from './NetworkLayer'
 import SignalsLayer from './SignalsLayer'
+import LayerGuard from './LayerGuard'
 import {
   LAYERS, MODES, expansionOf, coverageGap, BASIS_LABEL, windowKind,
   periodShare, NET_MODES, markerIndex, splitTotal, headline,
@@ -223,7 +224,7 @@ export default function MapView({
       </>
     )}>
       <FlyTo target={target} />
-      {own}
+      <LayerGuard>{own}</LayerGuard>
       {works?.length > 0 && <WorksLayer works={works} areas={worksAreas} />}
 
       {network && (

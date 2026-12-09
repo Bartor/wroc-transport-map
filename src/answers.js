@@ -228,10 +228,12 @@ export function stepsOf(values, sent, { flip = false, share = true, digits = 2 }
   let lo = v.length ? Math.floor(Math.min(...v) / unit + 1e-6) * unit : 0
   let hi = v.length ? Math.ceil(Math.max(...v) / unit - 1e-6) * unit : 5 * unit
   if (hi - lo < 5 * unit) hi = lo + 5 * unit
-  if (share) { lo = Math.max(0, lo); hi = Math.min(1, Math.max(hi, lo + 5 * unit)) }
+  // a share stays within 0–100%: a range that would pass 100% grows downwards
+  if (share && hi > 1) { hi = 1; lo = Math.min(lo, 1 - 5 * unit) }
+  if (share) lo = Math.max(0, lo)
   const step = (hi - lo) / 5
   const ramp = (sent < 0) !== flip ? [...GREEN_RED].reverse() : GREEN_RED
-  const at = (x) => Math.max(0, Math.min(4, Math.floor((x - lo) / step + 1e-9)))
+  const at = (x) => (step > 0 && Number.isFinite(x) ? Math.max(0, Math.min(4, Math.floor((x - lo) / step + 1e-9))) : 2)
   return { edges: [0, 1, 2, 3, 4, 5].map((i) => lo + i * step), ramp, color: (x) => ramp[at(x)] }
 }
 
